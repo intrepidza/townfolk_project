@@ -49,7 +49,7 @@ The town is auto-saved to `localStorage` and resumes when you reopen the page.
 - `tools/headless.js` – run the simulation without a browser: `node tools/headless.js <seed> <days>`
 
 ## Performance notes (wallpaper)
-- Optional draw caches exist for buildings and the ground (`SPRITE_CACHE` / `GROUND_CACHE` in `js/config.js`). They are **off** by default
-  because they blit at whole pixels, which makes buildings look as if they creep.
+- Draw caches for buildings and the ground (`SPRITE_CACHE` / `GROUND_CACHE` in `js/config.js`) are currently **off** (everything is drawn live).
+  Set them to `true` to cut CPU use; the camera then snaps to whole pixels so nothing shifts against anything else.
 - Wallpaper Engine properties: **Frame rate cap** (default 30 fps) and **Render resolution** (Low / Balanced / High pixel budget, default
   High, so very large monitors are rendered smaller and scaled up). In a browser: `?fps=20&quality=low&lowpower=1`.

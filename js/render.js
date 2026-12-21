@@ -256,6 +256,10 @@
       this.t += dt; this.W = W; this.H = H; this.dtFrame = dt;
       const zm = (this.zm = this.cam.zoom * this.dpr);
       this.ox = W / 2 - this.cam.x * zm; this.oy = H / 2 - this.cam.y * zm;
+      // With the draw caches on, the camera moves in whole pixels: cached images are blitted at whole pixels, so if the camera glided
+      // between them the cached buildings would shuffle against everything drawn live. Snapped, the whole scene moves as one.
+      if (CFG.SPRITE_CACHE || CFG.GROUND_CACHE) { this.ox = Math.round(this.ox); this.oy = Math.round(this.oy); }
+      this._zmStable = Math.abs(zm - (this._zmLast || 0)) < 1e-4 ? (this._zmStable || 0) + 1 : 0; this._zmLast = zm;   // caches only while the zoom is settled
       const hour = (this.hour = clock.hour);
       const pal = (this.pal = palette(clock.yearFrac));
       const tint = skyTint(hour);
@@ -297,7 +301,7 @@
       this.drawWeather(dt);
       this.drawHUD();
       this.drawAlerts();
-      if (this.opts.hud && this.opts.compass !== false) this.drawCompass();   // part of the HUD: H hides it, the debug panel's 🧭 button toggles it
+      if (this.opts.compass === undefined ? this.opts.hud : this.opts.compass) this.drawCompass();   // follows the HUD until the debug panel's compass button sets it explicitly
     }
 
     // Debug compass, for giving directions. Map axes: N = toward smaller y, E = toward larger x, S = larger y, W = smaller x.
@@ -330,7 +334,7 @@
     // when the camera drifts past its margin, and a few times a second for the water. Swaying fields and meadows are drawn on top each frame.
     drawGround() {
       const w = this.town.world, N = w.n, W = this.W, H = this.H, zm = this.zm, pal = this.pal;
-      if (CFG.GROUND_CACHE === false || zm > 3) { this._bake = false; return this.drawGroundTiles(); }
+      if (!CFG.GROUND_CACHE || zm > 3 || this._zmStable < 8) { this._bake = false; return this.drawGroundTiles(); }
       // a cheap fingerprint of everything that decides how the ground looks
       let sig = this.town.buildings.length | 0;
       for (let i = 0; i < w.terrain.length; i++) sig = (Math.imul(sig, 31) + w.terrain[i] + (w.rock[i] > 0 ? 7 : 0) + (w.occ[i] >= 0 ? 13 : 0) + (w.block[i] ? 5 : 0)) | 0;
@@ -1147,7 +1151,7 @@
     // ones are drawn once into a small offscreen sprite and then just blitted. The sprite is redrawn when anything visible about
     // the building changes (state, wear, snow cover, lights on/off, zoom). Its window lights are recorded and replayed.
     spriteable(b) {
-      if (CFG.SPRITE_CACHE === false || this.zm > 2.6 || b.state !== 'done') return false;
+      if (!CFG.SPRITE_CACHE || this.zm > 2.6 || this._zmStable < 8 || b.state !== 'done') return false;
       return !(b.type === 'farm' || b.type === 'dairy' || b.type === 'well' || b.type === 'market' || b.type === 'windmill' || b.type === 'townhall');
     }
 

@@ -166,7 +166,11 @@
   wxRow.appendChild(btn('🔨 Wear −30', () => { for (const b of town.buildings) if (b.state === 'done' && b.type !== 'shed' && !b.def.field) b.cond = Math.max(5, b.cond - 30); }));
   wxRow.appendChild(btn('⚡ Strike building', () => town.strike(true)));
   wxRow.appendChild(btn('⚡ Strike random', () => town.strike(false)));
-  wxRow.appendChild(btn('🧭 Compass', () => { renderer.opts.compass = renderer.opts.compass === false; }));
+  const compassOn = () => (renderer.opts.compass === undefined ? renderer.opts.hud : renderer.opts.compass);
+  const compassBtn = btn('🧭 Compass: ON', () => { renderer.opts.compass = !compassOn(); syncCompassBtn(); });
+  function syncCompassBtn() { const on = compassOn(); compassBtn.textContent = '🧭 Compass: ' + (on ? 'ON' : 'OFF'); compassBtn.style.background = on ? '#3a4a6a' : '#a8452f'; }
+  wxRow.appendChild(compassBtn); syncCompassBtn();
+  window.addEventListener('keydown', (e) => { if (e.key === 'h' || e.key === 'H') setTimeout(syncCompassBtn, 0); });
   window.addEventListener('mousemove', (e) => { const r2 = renderer.canvas ? renderer.canvas.getBoundingClientRect() : null; renderer.mouse = r2 ? [(e.clientX - r2.left) * (renderer.W / r2.width), (e.clientY - r2.top) * (renderer.H / r2.height)] : [e.clientX, e.clientY]; });
   const precipBtn = btn('Rain/snow: ON', () => togglePrecip());
   wxRow.appendChild(precipBtn);

@@ -11,7 +11,8 @@
 
   TF.CFG = {
     MAP: 64,              // tiles per side
-    // Optional draw caches for wallpaper use. Off by default: they save CPU but blit at whole pixels, so buildings can look like they creep.
+    // Draw caches (buildings as sprites, ground as one layer) that cut CPU a lot. Currently OFF: everything is drawn live. The camera is
+    // snapped to whole pixels while they are on so cached and live-drawn things never shift against each other. Set to true to enable.
     SPRITE_CACHE: false, GROUND_CACHE: false,
     ZS, TW: 64, TH: TILE_H,    // tile size in pixels at zoom 1 (width, height of the diamond)
     DAY_SECONDS: 240,     // real seconds per in-game day at 1x speed
