@@ -1,0 +1,13 @@
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const root=path.join(__dirname,'..','js');
+const ctx=vm.createContext({console,Math,Date,Uint8Array,Int16Array,Float32Array,Int32Array,Uint32Array,Set,Map,Object,Array,Infinity});ctx.globalThis=ctx;
+for(const f of ['config','rng','clock','buildings','world','path','npc','animals','town'])vm.runInContext(fs.readFileSync(path.join(root,f+'.js'),'utf8'),ctx);
+const TF=ctx.TF,clock=new TF.Clock(),t=new TF.Town(31,clock);t.init();
+const deaths=[];const ok=t.killNpc.bind(t);t.killNpc=(n,c,tx)=>{if(c==='animal')deaths.push({day:clock.day,role:n.role,alone:t.isAlone(n),x:n.x|0,y:n.y|0,msg:tx});return ok(n,c,tx)};
+for(let s=0;s<40*240/0.05;s++)t.update(0.05);
+const y=t.buildings.find(b=>b.type==='boatyard');
+console.log('yard',y&&y.state,'workers',y&&y.workers.length,'pier',JSON.stringify(y&&y.pier),'desired',t.desiredBoats(),'wood',t.stock.wood|0);
+const sw=t.npcs.filter(n=>n.role==='shipwright');console.log('shipwrights',sw.map(n=>n.state+':'+n.kind+':'+n.hidden));
+console.log('fishery workers',t.buildings.filter(b=>b.type==='fishery').map(b=>b.state+':'+b.workers.length));
+const byRole={};for(const d of deaths)byRole[d.role]=(byRole[d.role]||0)+1;console.log('animal deaths by role',JSON.stringify(byRole),'alone',deaths.filter(d=>d.alone).length,'/',deaths.length);
+console.log(deaths.slice(0,6).map(d=>`d${d.day} ${d.role} @${d.x},${d.y}`).join(' | '));
