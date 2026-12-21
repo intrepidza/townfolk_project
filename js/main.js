@@ -170,6 +170,15 @@
   const compassBtn = btn('🧭 Compass: ON', () => { renderer.opts.compass = !compassOn(); syncCompassBtn(); });
   function syncCompassBtn() { const on = compassOn(); compassBtn.textContent = '🧭 Compass: ' + (on ? 'ON' : 'OFF'); compassBtn.style.background = on ? '#3a4a6a' : '#a8452f'; }
   wxRow.appendChild(compassBtn); syncCompassBtn();
+  // full screen toggle button (the F key does the same); the browser only allows it from a click or key press
+  function toggleFullscreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
+    else if (el.requestFullscreen) { const p = el.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }
+  }
+  const fsBtn = btn('⛶ Full screen', () => toggleFullscreen());
+  document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen'; });
+  wxRow.appendChild(fsBtn);
   window.addEventListener('keydown', (e) => { if (e.key === 'h' || e.key === 'H') setTimeout(syncCompassBtn, 0); });
   window.addEventListener('mousemove', (e) => { const r2 = renderer.canvas ? renderer.canvas.getBoundingClientRect() : null; renderer.mouse = r2 ? [(e.clientX - r2.left) * (renderer.W / r2.width), (e.clientY - r2.top) * (renderer.H / r2.height)] : [e.clientX, e.clientY]; });
   const precipBtn = btn('Rain/snow: ON', () => togglePrecip());
@@ -185,9 +194,17 @@
   gear.textContent = '🛠'; gear.title = 'Debug panel (D)';
   gear.style.cssText = 'position:fixed;top:14px;right:14px;z-index:8;width:30px;height:30px;border:0;border-radius:8px;background:rgba(14,20,34,.55);color:#fff;font-size:15px;cursor:pointer;opacity:.7';
   if (!wallpaper) document.body.appendChild(gear);
+  // a full screen button next to the gear (shown whenever the gear is; the panel has its own full screen button too)
+  const fsGear = document.createElement('button');
+  fsGear.textContent = '⛶'; fsGear.title = 'Full screen (F)';
+  fsGear.style.cssText = gear.style.cssText; fsGear.style.right = '52px';
+  fsGear.addEventListener('click', (e) => { toggleFullscreen(); e.target.blur(); });
+  if (!wallpaper) document.body.appendChild(fsGear);
+  document.addEventListener('fullscreenchange', () => { fsGear.title = document.fullscreenElement ? 'Exit full screen (F)' : 'Full screen (F)'; fsGear.textContent = document.fullscreenElement ? '🗗' : '⛶'; });
   function applyDebug() {
     dbg.style.display = dbgOn ? 'block' : 'none';
     gear.style.display = dbgOn || wallpaper ? 'none' : 'block';
+    fsGear.style.display = dbgOn || wallpaper ? 'none' : 'block';
     try { localStorage.setItem('townfolk_debug', dbgOn ? '1' : '0'); } catch (e) { /* ignore */ }
   }
   function toggleDebug() { dbgOn = !dbgOn; applyDebug(); }
