@@ -192,7 +192,7 @@
       this.parts = []; this.drops = [];
       this.ents = []; this.pool = []; this.pn = 0;
       this.wins = []; this.glows = [];
-      this.opts = { hud: true, fx: true, speed: 1, paused: false, auto: true };
+      this.opts = { hud: true, fx: true, speed: 1, paused: false, auto: true, compass: false };   // compass is off until switched on in the debug panel
       this.started = Date.now();
       this.glowSprite = this.makeGlow();
       this.cloudSprite = this.softSprite(18, 28, 48, 128);
@@ -301,7 +301,7 @@
       this.drawWeather(dt);
       this.drawHUD();
       this.drawAlerts();
-      if (this.opts.compass === undefined ? this.opts.hud : this.opts.compass) this.drawCompass();   // follows the HUD until the debug panel's compass button sets it explicitly
+      if (this.opts.compass) this.drawCompass();   // off by default; the debug panel's compass button switches it
     }
 
     // Debug compass, for giving directions. Map axes: N = toward smaller y, E = toward larger x, S = larger y, W = smaller x.
