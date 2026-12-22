@@ -22,13 +22,13 @@
   function mixc(a, b, t) { a = rgb(a); b = rgb(b); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const d_h = (b) => b.def.wallH || 20;
-  const WALL_STYLE = { quarry: 'stone', police: 'stone', townhall: 'stone', house: 'timber', tavern: 'timber', butchery: 'timber' };   // everything else is plank-built
-  const SHUTTER_TYPES = new Set(['butchery', 'windmill', 'hut', 'house', 'tavern', 'woodcutter', 'fishery', 'hunter', 'boatyard', 'workshop', 'carpenter', 'arborist', 'shed']);
+  const WALL_STYLE = { quarry: 'stone', police: 'stone', townhall: 'stone', house: 'timber', tavern: 'timber', butchery: 'timber', clinic: 'timber' };   // everything else is plank-built
+  const SHUTTER_TYPES = new Set(['clinic', 'butchery', 'windmill', 'hut', 'house', 'tavern', 'woodcutter', 'fishery', 'hunter', 'boatyard', 'workshop', 'carpenter', 'arborist', 'shed']);
   const SHUTTER_COLS = ['#4f7a52', '#46628c', '#8c4a3a', '#6a5a3c', '#7a4a78'];
   // what a building is for, shown on its signboard (homes get no sign)
   const SIGN_ICON = {
     shed: 'crate', woodcutter: 'wood', quarry: 'stone', fishery: 'fish', hunter: 'bow', boatyard: 'anchor',
-    carpenter: 'boards', arborist: 'sapling', workshop: 'wrench', police: 'badge', market: 'basket',
+    carpenter: 'boards', arborist: 'sapling', workshop: 'wrench', police: 'badge', clinic: 'heal', market: 'basket',
     tavern: 'mug', butchery: 'meat', windmill: 'sack', townhall: 'scroll', well: 'drop',
   };
 
@@ -84,6 +84,11 @@
       ctx.fillStyle = '#e8c24a'; ctx.beginPath();
       for (let k = 0; k < 10; k++) { const r = k % 2 ? 0.07 * s : 0.19 * s, a = -Math.PI / 2 + (k * Math.PI) / 5; const px = Math.cos(a) * r, py = -0.05 * s + Math.sin(a) * r; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
       ctx.closePath(); ctx.fill();
+    } else if (type === 'heal') { // a green cross
+      const a = 0.42 * s, k = 0.15 * s;
+      ctx.beginPath(); ctx.moveTo(-k, -a); ctx.lineTo(k, -a); ctx.lineTo(k, -k); ctx.lineTo(a, -k); ctx.lineTo(a, k); ctx.lineTo(k, k); ctx.lineTo(k, a); ctx.lineTo(-k, a); ctx.lineTo(-k, k); ctx.lineTo(-a, k); ctx.lineTo(-a, -k); ctx.lineTo(-k, -k); ctx.closePath();
+      ctx.fillStyle = '#2f9e63'; ctx.fill(); ctx.strokeStyle = '#1d6b42'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-k * 0.6, -a * 0.86, k * 0.5, a * 0.7);
     } else if (type === 'basket') {
       ctx.strokeStyle = '#8a5a2c'; ctx.lineWidth = Math.max(1.2, s * 0.07); ctx.beginPath(); ctx.arc(0, -0.02 * s, 0.3 * s, Math.PI, 0); ctx.stroke();
       for (const [x, c] of [[-0.14, '#d9462e'], [0.04, '#7bb83d'], [0.17, '#f0c43a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * s, -0.02 * s, 0.11 * s, 0, TAU); ctx.fill(); }
@@ -1526,6 +1531,24 @@
         ctx.fillStyle = '#4f86d6'; ctx.beginPath(); ctx.arc(X, Y, 2.6 * zm, 0, TAU); ctx.fill();
         ctx.fillStyle = '#2b3a5a'; ctx.fillRect(X - 1 * zm, Y + 2 * zm, 2 * zm, 3 * zm);
         this.glows.push({ x: X, y: Y, r: 28 * zm, a: 0.7, always: 0.12 });
+      } else if (b.type === 'clinic') {
+        // a raised bed of healing herbs along the east wall and a bench for those waiting, both kept clear of the door
+        const east = b.side !== 'y', py0 = y + (east && b.doorY === y ? 1.05 : 0.1);
+        this.box(x + w + 0.12, py0, 0.34, 0.8, 0, 4, '#7a5836');
+        this.box(x + w + 0.16, py0 + 0.04, 0.26, 0.72, 4, 4.4, '#4a3524');
+        const ctx = this.ctx, herbs = ['#5fa04a', '#7fb86a', '#4f8a5a', '#8a6fb8', '#e8e2c8'];
+        for (let k = 0; k < 10; k++) {
+          const gx = x + w + 0.22 + (k % 2) * 0.14, gy = py0 + 0.1 + Math.floor(k / 2) * 0.145, X = this.px(gx, gy), Y = this.py(gx, gy, 4.4);
+          ctx.fillStyle = herbs[k % 3]; ctx.beginPath(); ctx.ellipse(X, Y - 1.8 * zm, 2.3 * zm, 2 * zm, 0, 0, TAU); ctx.fill();
+          if (k % 3 === 0) { ctx.fillStyle = herbs[3 + (k % 2)]; ctx.beginPath(); ctx.arc(X + 0.5 * zm, Y - 3.4 * zm, 0.9 * zm, 0, TAU); ctx.fill(); }
+        }
+        if (east) { // door on the east wall: the bench goes along the south one
+          this.box(x + 0.66, y + h + 0.14, 0.05, 0.05, 0, 4, '#5a3d22'); this.box(x + 1.22, y + h + 0.14, 0.05, 0.05, 0, 4, '#5a3d22');
+          this.box(x + 0.6, y + h + 0.1, 0.72, 0.22, 4, 5.2, '#a07444');
+        } else {
+          this.box(x + w + 0.16, y + 1.22, 0.05, 0.05, 0, 4, '#5a3d22'); this.box(x + w + 0.16, y + 1.78, 0.05, 0.05, 0, 4, '#5a3d22');
+          this.box(x + w + 0.12, y + 1.16, 0.22, 0.72, 4, 5.2, '#a07444');
+        }
       } else if (b.type === 'fishery') {
         // drying rack with a few fish
         const ctx = this.ctx, X = this.px(x + w + 0.2, y + 0.35), Y = this.py(x + w + 0.2, y + 0.35, 0);
@@ -2253,7 +2276,7 @@
       const shirt = sneaking ? '#22222a' : n.role === 'laborer' ? n.shirt : TF.ROLE_SHIRT[n.role] || n.shirt;
       ctx.fillStyle = shirt; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(X - 2.3 * zm, Y - 7.6 * zm, 4.6 * zm, 5 * zm, 1.2 * zm) : ctx.rect(X - 2.3 * zm, Y - 7.6 * zm, 4.6 * zm, 5 * zm); ctx.fill();
       // head
-      ctx.fillStyle = n.missed >= 3 || n.cold > 0.55 ? '#cdd3c2' : n.skin; ctx.beginPath(); ctx.arc(X, Y - 9.6 * zm, 2 * zm, 0, TAU); ctx.fill();
+      ctx.fillStyle = n.sick ? '#b7cc98' : n.missed >= 3 || n.cold > 0.55 ? '#cdd3c2' : n.skin; ctx.beginPath(); ctx.arc(X, Y - 9.6 * zm, 2 * zm, 0, TAU); ctx.fill();
       ctx.fillStyle = n.age > 55 ? '#c6c6ca' : n.hair; ctx.beginPath(); ctx.arc(X, Y - 10.1 * zm, 2.05 * zm, Math.PI, TAU); ctx.fill();
       if (sneaking) { ctx.fillStyle = '#121216'; ctx.fillRect(X - 2.1 * zm, Y - 10.4 * zm, 4.2 * zm, 1.3 * zm); }   // a mask over the eyes
       // hats
@@ -2271,6 +2294,10 @@
       else if (n.role === 'shipwright') hat('#9a7a4a', 2.5, 2.2, 0.3 * zm);
       else if (n.role === 'handyman') hat('#d98a2b', 2.5, 2.3, 0.3 * zm);
       else if (n.role === 'police') { hat('#1f2f55', 2.7, 2.7, 0.2 * zm); ctx.fillStyle = '#e8c24a'; ctx.beginPath(); ctx.arc(X + 1 * zm, Y - 6.2 * zm, 0.75 * zm, 0, TAU); ctx.fill(); }
+      else if (n.role === 'doctor') { // white cap with a green cross, and a leather bag in hand
+        hat('#ffffff', 2.5, 2.3, 0.3 * zm); ctx.fillStyle = '#2f9e63'; ctx.fillRect(X - 0.35 * zm, Y - 12.7 * zm, 0.7 * zm, 1.9 * zm); ctx.fillRect(X - 0.95 * zm, Y - 12.1 * zm, 1.9 * zm, 0.7 * zm);
+        ctx.fillStyle = '#6b4226'; ctx.fillRect(X + n.face * 3.3 * zm - 1.6 * zm, Y - 4.4 * zm, 3.2 * zm, 2.3 * zm); ctx.strokeStyle = '#3f2615'; ctx.lineWidth = 0.6 * zm; ctx.beginPath(); ctx.arc(X + n.face * 3.3 * zm, Y - 4.4 * zm, 0.9 * zm, Math.PI, TAU); ctx.stroke();
+      }
       else if (n.role === 'dairyman') hat('#e6e1d2', 2.4, 2.2, 0.3 * zm);
       else if (n.role === 'milkman') hat('#2b4a7a', 2.5, 2.3, 0.3 * zm);
       else if (n.role === 'mayor') { hat('#22304a', 2.4, 3, 0.2 * zm); }
@@ -2327,6 +2354,12 @@
       }
       if ((n.threat && n.role !== 'hunter') || n.wanted || (n.fight && n.state === 'walk')) {
         ctx.fillStyle = '#e0392b'; ctx.font = 'bold ' + (9 * zm | 0) + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', X, Y - 18 * zm); ctx.textAlign = 'left';
+      }
+      if (n.sick) { // feverish: queasy green wisps rise from the head
+        for (let k = 0; k < 3; k++) {
+          const u = (this.t * 0.55 + k / 3 + n.id * 0.17) % 1;
+          ctx.fillStyle = 'rgba(134,178,72,' + (0.75 * (1 - u)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(X + Math.sin(u * 7 + k * 2) * 1.7 * zm, Y - (13 + u * 7) * zm, (0.7 + u * 0.7) * zm, 0, TAU); ctx.fill();
+        }
       }
       // chat bubble
       if (n.state === 'chat' && n.timer > 0 && ((n.id * 7 + Math.floor(this.t / 3)) % 3 === 0)) {
@@ -2653,7 +2686,7 @@
       const wlabel = town.weather.label ? '  ·  ' + town.weather.label : '';
       ctx.fillText('Day ' + clock.day + '  ·  ' + season + wlabel + '  ·  ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'), pad + 12 * s, pad + 24 * s);
       ctx.font = (13 * s) + 'px system-ui, sans-serif'; ctx.fillStyle = '#d8e2f0';
-      ctx.fillText(TF.STAGES[town.stage].name + '  ·  Population ' + town.npcs.length + (this.opts.paused ? '  ·  PAUSED' : this.opts.speed !== 1 ? '  ·  ×' + this.opts.speed : ''), pad + 12 * s, pad + 46 * s);
+      ctx.fillText(TF.STAGES[town.stage].name + '  ·  Population ' + town.npcs.length + (town.sickCount ? '  ·  ' + town.sickCount + ' ill' : '') + (this.opts.paused ? '  ·  PAUSED' : this.opts.speed !== 1 ? '  ·  ×' + this.opts.speed : ''), pad + 12 * s, pad + 46 * s);
       const res = [['#c68a4a', 'wood', town.stock.wood], ['#b4b8c4', 'stone', town.stock.stone], ['#f0cf5a', 'food', town.stock.food], ['#e8c690', 'boards', town.stock.boards]];
       if (showMilk) res.push(['#f4f8ff', 'milk', town.stock.milk]);
       res.forEach((r, i) => {

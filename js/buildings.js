@@ -17,6 +17,7 @@
     arborist:   { name: "Arborist's Lodge", w: 2, h: 2, wallH: 21, roofH: 15, ridge: 'y', wall: '#7d9a62', roof: '#355a3a', cost: { wood: 20 }, work: 40, stage: 0, jobs: 1, role: 'arborist', prio: 2 },
     workshop:   { name: "Handyman's Workshop", w: 2, h: 2, wallH: 22, roofH: 14, ridge: 'x', wall: '#8a7a5a', roof: '#a05a2a', cost: { wood: 22 }, work: 45, stage: 0, jobs: 2, role: 'handyman', chimney: true, prio: 2 },
     police:     { name: 'Police Station', w: 2, h: 2, wallH: 30, roofH: 16, ridge: 'y', wall: '#6f7d90', roof: '#2b3a5a', cost: { wood: 26, stone: 20 }, work: 70, stage: 1, jobs: 1, role: 'police', prio: 3 },
+    clinic:     { name: 'Clinic', w: 2, h: 2, wallH: 25, roofH: 15, ridge: 'x', wall: '#ebe8de', roof: '#3f7f78', cost: { wood: 22, stone: 8 }, work: 45, stage: 1, jobs: 1, role: 'doctor', chimney: true, prio: 1 },
     butchery:   { name: 'Butchery', w: 2, h: 2, wallH: 23, roofH: 14, ridge: 'x', wall: '#d6c0a8', roof: '#7a2f2a', cost: { wood: 22, stone: 8, boards: 3 }, work: 45, stage: 1, jobs: 1, role: 'butcher', chimney: true, prio: 2 },
     dairy:      { name: 'Dairy Farm', w: 4, h: 3, field: true, walkable: true, cost: { wood: 30 }, work: 50, stage: 1, jobs: 2, role: 'dairyman', roles: ['dairyman', 'milkman'], prio: 1 },
     well:       { name: 'Well',         w: 1, h: 1, cost: { wood: 6, stone: 12 }, work: 25, stage: 0, social: true, prio: 9 },

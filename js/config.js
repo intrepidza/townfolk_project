@@ -41,6 +41,11 @@
     DECAY_GRACE_DAYS: 4,    // a new building does not start wearing out until this many days after it is finished
     CRIME: true,            // the occasional thief; the policeman arrests them
     BUTCHERY: true,       // hunters bring carcasses to a butchery, where a butcher turns them into extra meat
+    SICKNESS: true,         // villagers can fall ill and stay in bed; the doctor (from the Clinic) visits and treats them
+    SICK_MIN_POP: 12,       // nobody falls ill before the settlement is this big: a tiny camp can't spare the hands
+    SICK_PER_DAY: 0.02,     // chance per villager per day of falling ill (more in winter, and for the cold, hungry and old)
+    SICK_SPREAD: 0.06,      // chance per day of catching it from someone ill and untreated under the same roof
+    DEATH_SICK: true,       // an untreated illness can kill, mostly the old, starving or freezing
     DAIRY: true,            // dairy farms with cows; the milkman delivers milk to homes
     DEATH_ANIMAL: true,     // boar and mountain lions can kill villagers (turn off and they only injure)
     // ---- wildlife ----

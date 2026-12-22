@@ -9,7 +9,7 @@
   const HAIR = ['#3a2a1d', '#6b4426', '#c9a24a', '#8c8c8c', '#a1481f', '#1f1f24'];
   const SKIN = ['#f1c9a0', '#e0ac7c', '#c68a5c', '#8d5a3b', '#f6d9b8'];
   TF.ROLE_SHIRT = {
-    woodcutter: '#3f8f4a', miner: '#7c8190', farmer: '#d6b445', merchant: '#8e4fb0', keeper: '#b04f4f', miller: '#ece4d2', mayor: '#2f4f8f', fisher: '#3a7ca5', handyman: '#c47d2b', police: '#2c4a8a', dairyman: '#dcd6c4', milkman: '#eef3f8', hunter: '#4a6a3a', butcher: '#b04a44', carpenter: '#a0703a', arborist: '#4f8a4a', shipwright: '#8a6a4a',
+    woodcutter: '#3f8f4a', miner: '#7c8190', farmer: '#d6b445', merchant: '#8e4fb0', keeper: '#b04f4f', miller: '#ece4d2', mayor: '#2f4f8f', fisher: '#3a7ca5', handyman: '#c47d2b', police: '#2c4a8a', dairyman: '#dcd6c4', milkman: '#eef3f8', hunter: '#4a6a3a', doctor: '#f3f5f6', butcher: '#b04a44', carpenter: '#a0703a', arborist: '#4f8a4a', shipwright: '#8a6a4a',
   };
 
   class NPC {
@@ -32,6 +32,7 @@
       this.chatBubble = 0;
       this.fight = null;
       this.age = r.range(18, 45); this.lifespan = r.range(62, 86);   // in years
+      this.sick = 0; this.treated = false; this.sickTurn = 0; this.immuneUntil = 0; this.patient = null;   // illness (0 healthy .. 1 fatal), and who a doctor is visiting
       this.missed = 0; this.cold = 0;                                // missed meals, exposure (0..1)
       this.warnedHunger = false; this.warnedCold = false;
       this.criminal = false; this.wanted = false; this.thefts = 0; this.crimeTonight = false; this.crimeDay = -1; this.jailUntil = 0; this.crimeTarget = -1;
@@ -44,6 +45,7 @@
       if (this.age > this.lifespan - 15) v *= 0.85;
       if (this.missed >= 3) v *= 0.7;
       if (this.cold > 0.55) v *= 0.8;
+      if (this.sick) v *= 0.7;
       if (this.threat) v *= 1.3;   // adrenaline
       if (this.running) v *= CFG.RUN_MULT;
       if (this.wanted) v *= 1.15;
@@ -69,6 +71,8 @@
       const t = this.town, a = this.baseAct();
       if (this.jailUntil > t.time) return 'jailed';
       if (this.wanted) return 'fugitive';
+      if (this.sick) return this.threat ? 'flee' : 'sick';   // too ill for anything but bed
+      if (this.role === 'doctor' && t.sickUrgent && !this.threat && (a === 'sleep' || a === 'shelter')) return 'work';   // serious cases can't wait for morning or for the storm to pass
       if (a === 'sleep') {
         if (t.fireAlert && t.fireWake.has(this.id)) return 'firefight';   // woken by the alarm
         if (this.threat && (this.role === 'hunter' || this.role === 'police')) return 'fight';   // woken to deal with a predator
@@ -100,6 +104,8 @@
           break;
         case 'inside':
           if (this.insideKind === 'visit') { this.timer -= dt; if (this.timer <= 0) this.exit(); }
+          else if (this.insideKind === 'treat') { this.timer -= dt; if (this.timer <= 0) { this.town.treatAt(this, this.inside); this.patient = null; this.exit(); } }
+          else if (this.insideKind === 'oncall') { this.timer -= dt; if (this.timer <= 0) { this.timer = 1; if (this.town.findPatient(this)) this.exit(); } }
           else if (this.insideKind === 'jail' && this.town.time >= this.jailUntil) this.town.release(this);
           break;
         default: this.decide();
@@ -111,7 +117,7 @@
       for (const fb of this.town.fishBoats) if (fb.owner === this.id && fb.state === 'moored') fb.owner = null;
       if (this.state === 'work' && this.kind === 'hull') this.town.stock.wood += 12;   // refund the timber
       if (this.state === 'work' && this.kind === 'repair') { const rb = this.town.buildings[this.target]; if (rb) rb.fixer = null; }
-      this.fight = null; this.engage = null;
+      this.fight = null; this.engage = null; this.patient = null;
       this.releaseClaim(); this.leaveSite();
       if (this.hidden) this.exit();
       this.path = null; this.then = null; this.state = 'idle'; this.timer = 0;
@@ -287,6 +293,7 @@
       const t = this.town;
       let act = this.act();
       if (act === 'jailed') return this.jailed();
+      if (act === 'sick') return this.goHome('sickbed');
       if (act === 'fugitive') return this.fugitive();
       if (act === 'crime') return this.crime();
       if (act === 'pursue') return this.pursue();
@@ -304,12 +311,12 @@
       return this.socialize();
     }
 
-    goHome() {
+    goHome(kind) {
       const t = this.town;
       let b = this.home !== null ? t.buildings[this.home] : null;
-      if (!b || b.state !== 'done' || b.fire) b = t.shed;
+      if (!b || b.state !== 'done' || b.fire) b = (kind === 'sickbed' && t.buildings.find((q) => q.type === 'clinic' && q.state === 'done' && !q.fire)) || t.shed;   // the ill without a home are nursed at the clinic
       if (this.carry) { t.stock[this.carry.type] += this.carry.n; this.carry = null; }
-      if (!this.goTo(b.doorX, b.doorY, () => this.enter(b, 'sleep'))) this.waitFor(3);
+      if (!this.goTo(b.doorX, b.doorY, () => this.enter(b, kind || 'sleep'))) this.waitFor(3);
     }
 
     // duck into the nearest enclosed building until the storm passes
@@ -352,6 +359,7 @@
         case 'fisher': return this.fish(b);
         case 'hunter': return this.hunt(b);
         case 'butcher': return this.butcher(b);
+        case 'doctor': return this.doctor(b);
         case 'shipwright': return this.shipwright(b);
         case 'carpenter': return this.carpenter(b);
         case 'arborist': return this.arborist(b);
@@ -371,6 +379,20 @@
       if (!tgt || t.stock.wood < 0.5) return this.mill(b0);
       tgt.fixer = this.id;
       if (!this.goTo(tgt.doorX, tgt.doorY, () => this.startWork('repair', 3.2, tgt.id))) { tgt.fixer = null; this.waitFor(3); }
+    }
+
+    // the doctor waits at the clinic until someone is laid up, then goes to their bedside
+    doctor(b0) {
+      const t = this.town, p = t.findPatient(this);
+      if (!p) {
+        if (!this.goTo(b0.doorX, b0.doorY, () => { if (t.findPatient(this)) this.state = 'idle'; else { this.enter(b0, 'oncall'); this.timer = 1; } })) this.waitFor(3);
+        return;
+      }
+      const b = t.buildings[p.inside];
+      this.patient = p.id;
+      if (!this.goTo(b.doorX, b.doorY, () => {
+        if (p.sick && p.hidden && p.inside === b.id) this.enter(b, 'treat', 5); else this.patient = null;
+      })) { this.patient = null; this.waitFor(3); }
     }
 
     // the constable walks the night beat between buildings

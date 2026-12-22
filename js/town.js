@@ -8,7 +8,7 @@
     woodcutter: { d: 12, wd: 0.3, near: 'tree' }, quarry: { d: 13, wd: 0.3, near: 'rock' },
     well: { d: 4.5, wd: 1.2 }, market: { d: 5, wd: 1.2 }, tavern: { d: 6, wd: 1.2 },
     windmill: { d: 15, wd: 0.6 }, townhall: { d: 6.5, wd: 1.4 }, fishery: { d: 13, wd: 0.15, near: 'water' },
-    workshop: { d: 7, wd: 1 }, police: { d: 5.5, wd: 1.2 }, dairy: { d: 13, wd: 0.5 },
+    workshop: { d: 7, wd: 1 }, police: { d: 5.5, wd: 1.2 }, clinic: { d: 6, wd: 1.2 }, dairy: { d: 13, wd: 0.5 },
     hunter: { d: 12, wd: 0.3, near: 'tree' }, butchery: { d: 8.5, wd: 0.9 }, boatyard: { d: 14, wd: 0.12, near: 'water' },
   };
 
@@ -37,7 +37,8 @@
       // lightning & fire
       this.animals = []; this.carcasses = []; this.arrows = []; this.nextAnimalId = 0; this.wildT = 20; this.threatT = 0;
       this.fishBoats = []; this.nextFishBoatId = 0;
-      this.vitalT = 0; this.unheated = false;
+      this.sickRng = TF.makeRng(this.seed ^ 0x51c4);   // its own stream, so illness doesn't reshuffle every other chance event of a seed
+      this.vitalT = 0; this.unheated = false; this.sickUrgent = false; this.sickCount = 0;
       this.boats = []; this.dock = null; this.incoming = 0; this.nextBoatId = 0;
       this.fires = []; this.treeFires = new Map(); this.strikes = [];
       this.strikeT = 8; this.fireT = 0; this.fireAlert = false; this.fireWake = new Set();
@@ -134,7 +135,7 @@
         this.menace = this.animals.filter((a) => a.kind !== 'deer' && !a.dead && this.npcs.some((n) => n.threat === a && n.role !== 'hunter' && n.role !== 'police'));
         if (this.menace.length) {
           for (const d of this.npcs) {
-            if ((d.role !== 'hunter' && d.role !== 'police') || d.jailUntil > this.time || d.wanted || d.hp <= 2) continue;
+            if ((d.role !== 'hunter' && d.role !== 'police') || d.jailUntil > this.time || d.wanted || d.sick || d.hp <= 2) continue;
             let best = null, bd = 34;
             for (const a of this.menace) { const dd = Math.hypot(a.x - d.x, a.y - d.y); if (dd < bd) { bd = dd; best = a; } }
             if (best) d.threat = best;
@@ -467,7 +468,7 @@
       // everyone inside is driven out, but some don't make it (sleepers are most at risk)
       for (const n of this.npcs.slice()) {
         if (n.inside !== b.id) continue;
-        const risk = (n.insideKind === 'sleep' ? 2 : 1) * CFG.FIRE_TRAP_RISK;
+        const risk = (n.insideKind === 'sleep' || n.insideKind === 'sickbed' ? 2 : 1) * CFG.FIRE_TRAP_RISK;
         if (CFG.DEATH_FIRE && this.rng.next() < risk) this.killNpc(n, 'fire', n.name + ' died in the fire at the ' + b.def.name + '.');
         else n.interrupt();
       }
@@ -646,8 +647,79 @@
           if (n.cold >= 1) dead.push([n, 'freeze', n.name + ' froze to death.']);
         }
       }
+      this.updateSickness(step, dead);
       this.updateDecay(step); this.updateCrime(step);
       for (const d of dead) this.killNpc(d[0], d[1], d[2]);
+    }
+
+    // ------------------------------------------------------------------ sickness and the doctor
+    // An illness worsens for a day and a half to three days, then the body fights it off. A visit from the doctor turns it round at once.
+    // The healthy pull through alone; the old, starving and freezing may not.
+    updateSickness(step, dead) {
+      if (!CFG.SICKNESS) {
+        if (this.sickCount) { for (const n of this.npcs) n.sick = 0; this.sickCount = 0; this.sickUrgent = false; }
+        return;
+      }
+      const days = step / CFG.DAY_SECONDS, winter = this.clock.season === 3, wards = new Set();
+      for (const n of this.npcs) if (n.sick && !n.treated && n.hidden) wards.add(n.inside);
+      let count = 0, urgent = false;
+      const room = this.npcs.length >= CFG.SICK_MIN_POP && this.sickCount < Math.max(2, this.npcs.length * 0.15);   // never so many at once that the town can't cope
+      for (const n of this.npcs) {
+        const frail = (n.age > 58 ? 0.35 : 0) + (n.missed >= 3 ? 0.5 : 0) + (n.cold > 0.55 ? 0.3 : 0);
+        if (!n.sick) {
+          if (!room || n.immuneUntil > this.time || n.boat) continue;
+          let p = CFG.SICK_PER_DAY * (winter ? 2 : 1) * (1 + frail * 1.5);
+          if (n.hidden && wards.has(n.inside)) p += CFG.SICK_SPREAD;
+          if (this.sickRng.next() < p * days) this.fallIll(n);
+        } else if (n.treated) n.sick -= 0.7 * days;
+        else if (this.time < n.sickTurn) n.sick += 0.2 * (1 + frail) * (n.hidden ? 1 : 1.3) * days;
+        else n.sick -= 0.3 * days;
+        if (!n.sick) continue;
+        if (n.sick <= 0.05) {
+          n.sick = 0; n.treated = false; n.immuneUntil = this.time + CFG.DAY_SECONDS * 8;
+          this.stats.recovered = (this.stats.recovered || 0) + 1;
+          continue;
+        }
+        if (n.sick >= 1) {
+          if (CFG.DEATH_SICK && !dead.some((d) => d[0] === n)) { dead.push([n, 'sick', n.name + ' died of illness.']); continue; }
+          n.sick = 0.99;
+        }
+        count++;
+        if (!n.treated && n.sick > 0.6) urgent = true;
+      }
+      this.sickCount = count; this.sickUrgent = urgent;
+    }
+
+    fallIll(n) {
+      n.sick = 0.25; n.sickTurn = this.time + CFG.DAY_SECONDS * this.sickRng.range(1.5, 3);
+      n.treated = n.role === 'doctor';   // physician, heal thyself
+      this.stats.ill = (this.stats.ill || 0) + 1;
+      this.log(n.name + ' has fallen ill.');
+    }
+
+    // the worst case the doctor can reach that no other doctor is already on the way to
+    findPatient(doc) {
+      if (!this.sickCount) return null;
+      let best = null, bs = -Infinity;
+      for (const n of this.npcs) {
+        if (!n.sick || n.treated || !n.hidden || n === doc) continue;
+        const b = this.buildings[n.inside];
+        if (!b || b.state !== 'done' || b.fire) continue;
+        if (this.npcs.some((d) => d !== doc && d.role === 'doctor' && d.patient === n.id)) continue;
+        const sc = n.sick * 40 - Math.abs(b.doorX - doc.x) - Math.abs(b.doorY - doc.y);
+        if (sc > bs) { bs = sc; best = n; }
+      }
+      return best;
+    }
+
+    // one visit sees to everyone laid up under that roof
+    treatAt(doc, bid) {
+      const b = this.buildings[bid], got = [];
+      for (const n of this.npcs) if (n.sick && !n.treated && n.hidden && n.inside === bid) { n.treated = true; got.push(n); }
+      if (!got.length || !b) return;
+      this.stats.treated = (this.stats.treated || 0) + got.length;
+      this.fx.push({ x: b.doorX + 0.5, y: b.doorY + 0.5, type: 'heal', n: got.length, age: 0 });
+      this.log('Dr. ' + doc.name + ' treated ' + (got.length > 1 ? got.length + ' patients.' : got[0].name + '.'));
     }
 
     // ------------------------------------------------------------------ upkeep, crime and milk
@@ -1121,6 +1193,7 @@
         { type: 'arborist', ok: pop >= 10 && n('woodcutter') >= 1 && n('arborist') < 1 + Math.floor(pop / 40) && jobOK('arborist') },
         { type: 'workshop', ok: CFG.DECAY && pop >= 8 && n('workshop') < 1 + Math.floor(pop / 40) && jobOK('workshop') },
         { type: 'police', ok: CFG.CRIME && st >= 1 && pop >= 14 && n('police') < 1 && jobOK('police') },
+        { type: 'clinic', ok: CFG.SICKNESS && st >= 1 && pop >= 12 && n('clinic') < 1 + Math.floor(pop / 80) && jobOK('clinic'), crit: true },
         { type: 'dairy', ok: CFG.DAIRY && st >= 1 && pop >= 12 && n('dairy') < 1 + Math.floor(pop / 45) && jobOK('dairy') },
         { type: 'hunter', ok: pop >= 8 && this.animals.some((a) => a.kind === 'deer') && n('hunter') < 1 + Math.floor(pop / 35) && jobOK('hunter') },
         // once there are hunters, a butchery turns their catch into more food than they could dress in the field
@@ -1405,7 +1478,7 @@
         },
         buildings: this.buildings.map((b) => ({ type: b.type, x: b.x, y: b.y, doorX: b.doorX, doorY: b.doorY, side: b.side, state: b.state, progress: b.progress, seed: b.seed, cond: b.cond, milk: b.milk, hung: b.hung || 0 })),
         lamps: this.lamps,
-        npcs: this.npcs.map((n) => ({ id: n.id, name: n.name, x: n.x, y: n.y, role: n.role, job: n.job, home: n.home, shirt: n.shirt, hair: n.hair, skin: n.skin, jit: n.jit, speed: n.speed, ox: n.ox, oy: n.oy, age: n.age, lifespan: n.lifespan, missed: n.missed, cold: n.cold })),
+        npcs: this.npcs.map((n) => ({ id: n.id, name: n.name, x: n.x, y: n.y, role: n.role, job: n.job, home: n.home, shirt: n.shirt, hair: n.hair, skin: n.skin, jit: n.jit, speed: n.speed, ox: n.ox, oy: n.oy, age: n.age, lifespan: n.lifespan, missed: n.missed, cold: n.cold, sick: n.sick, treated: n.treated, sickTurn: n.sickTurn, immuneUntil: n.immuneUntil })),
       };
     }
 
@@ -1437,6 +1510,7 @@
         const n = new TF.NPC(t, sn.id, sn.x, sn.y);
         Object.assign(n, { name: sn.name, role: sn.role, job: sn.job, home: sn.home, shirt: sn.shirt, hair: sn.hair, skin: sn.skin, jit: sn.jit, speed: sn.speed, ox: sn.ox, oy: sn.oy });
         if (sn.age !== undefined) Object.assign(n, { age: sn.age, lifespan: sn.lifespan, missed: sn.missed || 0, cold: sn.cold || 0 });
+        if (sn.sick !== undefined) Object.assign(n, { sick: sn.sick, treated: !!sn.treated, sickTurn: sn.sickTurn || 0, immuneUntil: sn.immuneUntil || 0 });
         t.npcs.push(n);
         if (n.job !== null && t.buildings[n.job]) t.buildings[n.job].workers.push(n.id);
         if (n.home !== null && t.buildings[n.home]) t.buildings[n.home].residents.push(n.id);

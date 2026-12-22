@@ -165,6 +165,7 @@
   wxRow.appendChild(btn('⏳ +20 yrs', () => { for (const n of town.npcs) n.age += 20; }));
   wxRow.appendChild(btn('🪵 No firewood', () => { town.stock.wood = 0; }));
   wxRow.appendChild(btn('🕵 Make thief', () => { const n = town.npcs.find((q) => !q.criminal && q.role !== 'police'); if (n) { n.criminal = true; n.crimeTonight = true; n.crimeDay = town.clock.dayIndex; } }));
+  wxRow.appendChild(btn('🤒 Make 3 ill', () => { if (!CFG.SICKNESS) return; const q = town.npcs.filter((n) => !n.sick && !n.boat && n.role !== 'doctor'); for (let k = 0; k < 3 && q.length; k++) town.fallIll(q.splice((Math.random() * q.length) | 0, 1)[0]); }));
   wxRow.appendChild(btn('🔨 Wear −30', () => { for (const b of town.buildings) if (b.state === 'done' && b.type !== 'shed' && !b.def.field) b.cond = Math.max(5, b.cond - 30); }));
   wxRow.appendChild(btn('⚡ Strike building', () => town.strike(true)));
   wxRow.appendChild(btn('⚡ Strike random', () => town.strike(false)));
@@ -221,7 +222,7 @@
     const sites = town.sites().length, st = {};
     for (const n of town.npcs) st[n.state] = (st[n.state] || 0) + 1;
     infoBox.textContent = 'Speed ×' + speed + (paused ? ' (paused)' : '') + ' · sites ' + sites + ' · buildings ' + town.buildings.length +
-      ' · stuck ' + town.stats.stuck + ' · deaths ' + (town.stats.deaths || 0) + ' · ' + Object.entries(st).map((e) => e[0] + ' ' + e[1]).join(', ');
+      ' · stuck ' + town.stats.stuck + ' · deaths ' + (town.stats.deaths || 0) + ' · ill ' + town.sickCount + ' · ' + Object.entries(st).map((e) => e[0] + ' ' + e[1]).join(', ');
   }, 300);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'd' || e.key === 'D') toggleDebug();
