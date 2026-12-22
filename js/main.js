@@ -42,12 +42,14 @@
     history.replaceState(null, '', '?seed=' + seed + (wallpaper ? '&wallpaper=1' : ''));
   }
 
-  function loadSaved() {
+  // onlySeed: resume only if the save is for this map (a ?seed= address); otherwise any save is resumed
+  function loadSaved(onlySeed) {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const d = JSON.parse(raw);
       if (d.v !== 1) return false;
+      if (onlySeed !== undefined && (d.seed >>> 0) !== onlySeed) return false;
       clock = new TF.Clock();
       town = TF.Town.fromSave(d, clock);
       renderer.setTown(town);
@@ -265,7 +267,8 @@
 
   // ---------------------------------------------------------------- boot
   const seedParam = params.get('seed');
-  if (seedParam !== null) newTown(parseInt(seedParam, 10) >>> 0);
+  // the address carries the current town's seed, so reloading or reopening it resumes that town; a different seed starts that map fresh
+  if (seedParam !== null) { const sd = parseInt(seedParam, 10) >>> 0; if (!loadSaved(sd)) newTown(sd); }
   else if (!loadSaved()) newTown(((Math.random() * 1e9) | 0) >>> 0);
 
   // debug / test hook

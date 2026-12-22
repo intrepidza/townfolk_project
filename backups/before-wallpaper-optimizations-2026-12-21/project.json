@@ -1,0 +1,18 @@
+{
+  "file": "index.html",
+  "title": "Townfolk - Living Town",
+  "type": "web",
+  "description": "A tiny isometric town grows from a single shed while its villagers work, build and sleep.",
+  "general": {
+    "properties": {
+      "speed": { "order": 1, "text": "Simulation speed", "type": "combo", "value": "1",
+        "options": [ { "label": "0.5x", "value": "0.5" }, { "label": "1x", "value": "1" }, { "label": "2x", "value": "2" }, { "label": "4x", "value": "4" } ] },
+      "showhud": { "order": 2, "text": "Show info overlay", "type": "bool", "value": false },
+      "lowpower": { "order": 3, "text": "Low power mode (frame cap and resolution budget)", "type": "bool", "value": true },
+      "maxfps": { "order": 4, "text": "Frame rate cap (low power mode)", "type": "combo", "value": "30",
+        "options": [ { "label": "15 fps", "value": "15" }, { "label": "20 fps", "value": "20" }, { "label": "24 fps", "value": "24" }, { "label": "30 fps", "value": "30" }, { "label": "60 fps", "value": "60" } ] },
+      "quality": { "order": 5, "text": "Render resolution (low power mode)", "type": "combo", "value": "high",
+        "options": [ { "label": "Low (fastest)", "value": "low" }, { "label": "Balanced", "value": "balanced" }, { "label": "High (sharpest)", "value": "high" } ] }
+    }
+  }
+}
